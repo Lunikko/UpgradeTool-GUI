@@ -139,15 +139,21 @@ bool FirmwareService::InspectImage(CRKImage &image, const std::string &path, Fir
 }
 FirmwareInfo FirmwareService::InspectDirectory(const std::string &path,const Cancellation &cancelled) {
     FirmwareInfo info;
-    const auto dir=platform::Path(path); const auto parameter=dir/"parameter.txt";
+    const auto target=platform::Path(path);
+    const bool fileInput=std::filesystem::is_regular_file(target);
+    const auto dir=fileInput?target.parent_path():target;
+    const auto parameter=fileInput?target:(dir/"parameter.txt");
     if(!std::filesystem::is_regular_file(parameter)) return info;
     PARAM_ITEM_VECTOR parts; CONFIG_ITEM_VECTOR uuids;
     auto name=platform::Utf8(parameter);
     if(!parse_parameter_file(name.data(),parts,uuids)) return info;
     std::vector<std::filesystem::path> files;
-    for(const auto &entry:std::filesystem::directory_iterator(dir)) {
-        if(cancelled && cancelled->stop_requested()) return {};
-        if(entry.is_regular_file()) files.push_back(entry.path());
+    std::error_code ec;
+    if(!dir.empty() && std::filesystem::is_directory(dir,ec)) {
+        for(const auto &entry:std::filesystem::directory_iterator(dir,ec)) {
+            if(cancelled && cancelled->stop_requested()) return {};
+            if(entry.is_regular_file(ec)) files.push_back(entry.path());
+        }
     }
     std::sort(files.begin(),files.end());
     auto imageKey=[](std::string text) { text=platform::FoldCase(text); std::replace(text.begin(),text.end(),'-','_'); return text; };
@@ -160,7 +166,7 @@ FirmwareInfo FirmwareService::InspectDirectory(const std::string &path,const Can
         if(extension==".bin" && (lower=="miniloaderall.bin" || (loader.empty() && lower.find("loader")!=std::string::npos))) loader=base;
     }
     if(!loader.empty()) { FirmwareEntry row; row.partName="Loader"; row.fileName=loader; row.lba=UINT32_MAX; row.imageLike=row.isLoader=true; row.type="loader"; info.entries.push_back(row); }
-    FirmwareEntry param; param.partName="parameter"; param.fileName="parameter.txt"; param.lba=UINT32_MAX; param.imageLike=true; param.type="parameter"; info.entries.push_back(param);
+    FirmwareEntry param; param.partName="parameter"; param.fileName=platform::Utf8(parameter.filename()); param.lba=UINT32_MAX; param.imageLike=true; param.type="parameter"; info.entries.push_back(param);
     for(const auto &part:parts) {
         FirmwareEntry row; row.partName=part.szItemName; row.partName=row.partName.substr(0,row.partName.find(':'));
         const auto resolved=images.find(imageKey(row.partName));

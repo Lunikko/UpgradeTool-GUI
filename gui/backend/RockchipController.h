@@ -64,7 +64,8 @@ public:
     Q_INVOKABLE void runOperation(int operation,const QVariantMap &parameters=QVariantMap());
     Q_INVOKABLE void setImageDir(const QString &);
     Q_INVOKABLE void clearImage();
-    Q_INVOKABLE void executeImageDownload(bool reboot);
+    Q_INVOKABLE void readDevicePartitions();
+    Q_INVOKABLE void executeImageDownload(bool reboot, bool forceByAddress = false);
     Q_INVOKABLE void setFirmware(const QString &);
     Q_INVOKABLE void clearFirmware();
     Q_INVOKABLE void executeFirmwareUpgrade(bool reboot);
@@ -95,6 +96,7 @@ private:
 	TranslatableText m_imageHint;
 	bool m_bImageHintError=false;
 	bool m_bQueueActive=false;
+	bool m_bReadingPartitions=false;
 
 	QString m_strFirmware;
 	TranslatableText m_firmwareHint;

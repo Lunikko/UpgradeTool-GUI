@@ -3,6 +3,7 @@
 #include "backends/rockchip/UpgradeEngine.h"
 #include "backends/rockchip/FirmwareService.h"
 #include "domain/DeviceSelection.h"
+#include "Parameter.h"
 #include "RKDevice.h"
 #include <cstdio>
 #include <cstring>
@@ -53,6 +54,25 @@ int main() {
 	request.file().output.clear(); CHECK(engine.Execute(request).error == core::ErrorCode::InvalidInput);
 	request=core::OperationRequest(core::Operation::FirmwareInfo); request.file().path=parameter; CHECK(engine.Execute(request).error == core::ErrorCode::InvalidFirmware);
 	core::FirmwareInfo info; CHECK(!core::FirmwareService::Inspect(parameter, info)); CHECK(!info.valid);
+	const auto dirInfo = core::FirmwareService::InspectDirectory(parameter, nullptr);
+	CHECK(dirInfo.valid && dirInfo.entries.size() == 3);
+	if (dirInfo.entries.size() == 3) {
+		CHECK(dirInfo.entries[0].partName == "parameter");
+		CHECK(dirInfo.entries[1].partName == "uboot" && dirInfo.entries[1].lba == 0x2000);
+		CHECK(dirInfo.entries[2].partName == "boot" && dirInfo.entries[2].lba == 0x3000);
+	}
+	{
+		std::string growParam = "CMDLINE:mtdparts=rk29xxnand:0x2000@0x4000(boot:bootable),-@0x8000(rootfs:grow)\n";
+		u32 off = 0, sz = 0;
+		CHECK(get_lba_from_param(reinterpret_cast<u8 *>(growParam.data()), const_cast<char *>("boot"), &off, &sz));
+		CHECK(off == 0x4000 && sz == 0x2000);
+		CHECK(get_lba_from_param(reinterpret_cast<u8 *>(growParam.data()), const_cast<char *>("rootfs"), &off, &sz));
+		CHECK(off == 0x8000 && sz == 0xFFFFFFFF);
+	}
+	request=core::OperationRequest(core::Operation::DownloadImage); request.file().path = parameter;
+	CHECK(engine.Execute(request).error == core::ErrorCode::InvalidInput);
+	request.rockchip().forceByAddress = true; request.rockchip().lba.begin = 0x2000;
+	CHECK(engine.Execute(request).error == core::ErrorCode::DeviceMissing);
 	request=core::OperationRequest(core::Operation::ResetPipe); request.rockchip().pipe = 256; CHECK(engine.Execute(request).error == core::ErrorCode::InvalidInput);
 	request=core::OperationRequest(core::Operation::ResetDevice); request.rockchip().subcode = 6; CHECK(engine.Execute(request).error == core::ErrorCode::InvalidInput);
 	request=core::OperationRequest(core::Operation::EraseLba); request.rockchip().lba.count = 0; CHECK(engine.Execute(request).error == core::ErrorCode::InvalidInput);

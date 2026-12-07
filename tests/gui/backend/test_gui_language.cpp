@@ -89,8 +89,10 @@ int TestLanguage([[maybe_unused]] QGuiApplication &application) {
 		controller.language()->setMode("zh_CN");
 		const QString zhAdvanced = controller.rockchip()->advancedHint();
 		controller.rockchip()->setImageDir(temporary.path());                       // no parameter.txt -> error hint
+		CHECK(Await([&] { return controller.rockchip()->imageHintError(); }));
 		const QString zhImage = controller.rockchip()->imageHint();
 		controller.rockchip()->setFirmware(temporary.filePath("missing.img"));      // unparsable -> invalid hint
+		CHECK(Await([&] { return controller.rockchip()->firmwareHintError(); }));
 		const QString zhFirmware = controller.rockchip()->firmwareHint();
 		controller.config()->load();
 		const QString zhStatus = controller.config()->status();

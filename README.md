@@ -25,7 +25,7 @@ Shared by all vendors:
 **Rockchip**
 
 - Full firmware upgrade, info parsing, and unpacking.
-- Boot download and loader upgrade, flashing images by `parameter.txt` partitions.
+- Boot download and loader upgrade, flashing images by partition name, sector address, device partition table, or `parameter.txt`.
 - Device, flash, chip, OTP, secure-mode, and partition-table queries.
 - LBA read/write, sector write, block erase, image export.
 - Serial number read/write, serial log export, GPT generation.
@@ -54,7 +54,7 @@ Pick a vendor, connect a device in flashing mode, then select the target in the 
 | Page | Action |
 |---|---|
 | Flash Firmware | Select a firmware package and confirm chip, version, and other info before upgrading. |
-| Raw Image Flash | Select a directory containing `parameter.txt` and images, tick partitions, then run. Partition names are matched to image files; double-click a path to pick one manually. A Loader in the directory is shown in the first row. |
+| Raw Image Flash | Add custom partition entries, read the partition table from a connected device, or load a split package directory / `parameter.txt`; tick partitions to flash by partition name or force write by sector address. |
 | Advanced | Query device info, read/write serial numbers, export logs or images, erase storage. |
 | Config | Edit config, generate GPT, install Linux device rules, switch theme. |
 

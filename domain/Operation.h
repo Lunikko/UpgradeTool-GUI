@@ -121,6 +121,7 @@ struct RockchipParameters {
 	std::string partition;
 	std::string serial;
 	bool reboot = true;
+	bool forceByAddress = false;
 	uint32_t subcode = 0;
 	uint32_t pipe = 0;
 	int storageIndex = -1;

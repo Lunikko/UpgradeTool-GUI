@@ -482,7 +482,7 @@ bool UpgradeEngine::Dispatch(const OperationRequest &r)
 	}
 	if ((r.operation()== Operation::FirmwareExtract || r.operation() == Operation::CreateGpt ||
 	     r.operation() == Operation::ReadComLog) && r.file().output.empty()) return Fail(ErrorCode::InvalidInput);
-	if (r.operation()== Operation::DownloadImage && r.rockchip().partition.empty()) return Fail(ErrorCode::InvalidInput);
+	if (r.operation()== Operation::DownloadImage && !r.rockchip().forceByAddress && r.rockchip().partition.empty()) return Fail(ErrorCode::InvalidInput);
 	if ((r.operation()== Operation::ReadLba || r.operation() == Operation::EraseLba || r.operation() == Operation::EraseBlock) &&
 	    (!r.rockchip().lba.count || uint64_t(r.rockchip().lba.begin) + r.rockchip().lba.count > uint64_t(UINT32_MAX) + 1)) return Fail(ErrorCode::InvalidInput);
 	if (r.operation()== Operation::ResetDevice && r.rockchip().subcode > 5) return Fail(ErrorCode::InvalidInput);
@@ -504,7 +504,12 @@ bool UpgradeEngine::Dispatch(const OperationRequest &r)
 	case Operation::DownloadBoot: return DownloadBoot(dev, path);
 	case Operation::EraseFlash: return EraseFlash(dev, path);
 	case Operation::PartitionList: return PrintGpt(dev) || PrintParameter(dev);
-	case Operation::DownloadImage: return DownloadPartition(dev, r.rockchip().partition, path);
+	case Operation::DownloadImage:
+		if (r.rockchip().forceByAddress) {
+			UINT count = r.rockchip().lba.count ? r.rockchip().lba.count : UINT32_MAX;
+			return DownloadImage(dev, const_cast<char *>(r.rockchip().partition.c_str()), r.rockchip().lba.begin, count, path);
+		}
+		return DownloadPartition(dev, r.rockchip().partition, path);
 	case Operation::SwitchDevice: return SwitchDevice(dev);
 	case Operation::ReadSn: return ReadVendorSn(dev);
 	case Operation::WriteSn: return WriteVendorSn(dev, const_cast<char *>(r.rockchip().serial.c_str()));

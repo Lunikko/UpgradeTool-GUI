@@ -1,6 +1,7 @@
 #include "backends/rockchip/UpgradeEngine.h"
 #include "backends/rockchip/FirmwareService.h"
 #include "domain/DeviceSelection.h"
+#include "platform/Text.h"
 
 #include <cctype>
 #include <cstdarg>
@@ -101,8 +102,11 @@ bool UpgradeEngine::PrintParameter(STRUCT_RKDEVICE_DESC &dev)
 			         vecParamItem[i].uiItemOffset, vecParamItem[i].szItemName);
 			char szNo[16];
 			snprintf(szNo, sizeof(szNo), "%02d", i);
+			std::string itemName = vecParamItem[i].szItemName;
+			const auto colon = itemName.find(':');
+			if (colon != std::string::npos) itemName.erase(colon);
 			m_lastResult.items.push_back(ResultItem{szNo, szLine});
-			m_lastResult.partitions.push_back(PartitionInfo{vecParamItem[i].szItemName, vecParamItem[i].uiItemOffset, vecParamItem[i].uiItemSize});
+			m_lastResult.partitions.push_back(PartitionInfo{itemName, vecParamItem[i].uiItemOffset, vecParamItem[i].uiItemSize});
 		}
 		bSuccess = true;
 	}
@@ -153,7 +157,7 @@ bool UpgradeEngine::GetPartitionLba(STRUCT_RKDEVICE_DESC &dev, char *szPartName,
 	if (ReadParam(dev, param_buffer) &&
 	    get_lba_from_param(param_buffer + 8, szPartName, &part_offset, &part_size)) {
 		*lba = part_offset;
-		*lbaEnd = (part_size == 0xFFFFFFFF) ? 0xFFFFFFFF : (part_offset + part_size);
+		*lbaEnd = (part_size == 0xFFFFFFFF || part_size == 0) ? 0xFFFFFFFF : (static_cast<u64>(part_offset) + part_size - 1);
 		return true;
 	}
 	return false;
@@ -281,13 +285,16 @@ bool UpgradeEngine::ErasePartition(CRKComm *pComm, UINT uiOffset, UINT uiSize)
 
 bool UpgradeEngine::DownloadPartition(STRUCT_RKDEVICE_DESC &dev, const std::string &partition, char *path)
 {
-	if (partition == "parameter") {
+	if (platform::FoldCase(partition) == "parameter") {
 		return ParameterFileGptFlag(path) ? WriteGpt(dev, path) : WriteParameter(dev, path);
 	}
 	u64 begin = 0, end = 0;
-	if (!GetPartitionLba(dev, const_cast<char *>(partition.c_str()), &begin, &end)) return false;
-	if (begin > UINT32_MAX || (end != UINT32_MAX && (end < begin || end - begin > UINT32_MAX))) return Fail(ErrorCode::InvalidInput);
-	UINT size = end == UINT32_MAX ? UINT32_MAX : static_cast<UINT>(end - begin);
+	if (!GetPartitionLba(dev, const_cast<char *>(partition.c_str()), &begin, &end)) {
+		Emit(LogLevel::Error, "Not found %s partition!\r\n", partition.c_str());
+		return false;
+	}
+	if (begin > UINT32_MAX || (end != UINT32_MAX && (end < begin || end - begin >= UINT32_MAX))) return Fail(ErrorCode::InvalidInput);
+	UINT size = end == UINT32_MAX ? UINT32_MAX : static_cast<UINT>(end - begin + 1);
 	return DownloadImage(dev, const_cast<char *>(partition.c_str()), static_cast<UINT>(begin), size, path);
 }
 }

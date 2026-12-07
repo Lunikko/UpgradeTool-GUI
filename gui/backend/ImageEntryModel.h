@@ -4,17 +4,19 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QString>
+#include <cstdint>
 
 namespace gui {
 
 struct ImageRow {
-	QString storage;
+	QString storage = QStringLiteral("-");
 	QString addr;
 	QString name;
 	QString path;
-	bool selectable;
-	bool checked;
-	bool isLoader;
+	uint32_t count = 0;
+	bool selectable = false;
+	bool checked = false;
+	bool isLoader = false;
 };
 
 class ImageEntryModel : public QAbstractListModel
@@ -51,7 +53,13 @@ public:
 	void SetRows(const QList<ImageRow> &rows);
 	void Clear();
 
+	Q_INVOKABLE int addRow(const QString &strName = QString(), const QString &strAddr = QString(),
+	                       const QString &strPath = QString(), bool bIsLoader = false);
+	Q_INVOKABLE void removeRow(int iRow);
 	Q_INVOKABLE void setChecked(int iRow, bool bChecked);
+	Q_INVOKABLE void setName(int iRow, const QString &strName);
+	Q_INVOKABLE void setAddr(int iRow, const QString &strAddr);
+	Q_INVOKABLE void editPath(int iRow, const QString &strPath);
 	Q_INVOKABLE void setPath(int iRow, const QString &strPath);
 	Q_INVOKABLE void setAllChecked(bool bChecked);
 

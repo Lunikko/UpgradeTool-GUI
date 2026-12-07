@@ -176,6 +176,58 @@ int main(int argc, char **argv) {
         }
         controller.runOperation(static_cast<int>(core::Operation::LoaderUpgrade), {{"path", path}});
         CHECK(jobs.back().steps.front().rockchip().reboot); // Standalone default is unchanged.
+        // Custom single-partition flashing, device partition table loading, and force-by-address mode.
+        controller.clearImage();
+        CHECK(controller.imageDir().isEmpty() && controller.imageEntries()->rowCount() == 0);
+        const int customRow = controller.imageEntries()->addRow();
+        CHECK(customRow == 0 && !controller.imageEntries()->rows()[0].selectable);
+        controller.imageEntries()->setPath(customRow, partition.fileName());
+        CHECK(controller.imageEntries()->rows()[0].name == "boot");
+        CHECK(controller.imageEntries()->rows()[0].selectable && controller.imageEntries()->rows()[0].checked);
+        jobs.clear();
+        controller.executeImageDownload(false, false);
+        CHECK(jobs.size() == 1 && jobs.back().steps.size() == 1);
+        if (!jobs.empty() && jobs.back().steps.size() == 1) {
+            CHECK(jobs.back().steps[0].operation() == core::Operation::DownloadImage);
+            CHECK(jobs.back().steps[0].rockchip().partition == "boot");
+            CHECK(!jobs.back().steps[0].rockchip().forceByAddress);
+        }
+        // Force write by address rejects missing/invalid address and submits valid LBA offset.
+        jobs.clear();
+        controller.executeImageDownload(true, true);
+        CHECK(jobs.empty() && controller.imageHintError());
+        controller.imageEntries()->setAddr(customRow, "0x4000");
+        controller.imageEntries()->setName(customRow, "");
+        controller.executeImageDownload(true, false);
+        CHECK(jobs.empty() && controller.imageHintError());
+        controller.executeImageDownload(true, true);
+        CHECK(jobs.size() == 1 && jobs.back().steps.size() == 1);
+        if (!jobs.empty() && jobs.back().steps.size() == 1) {
+            CHECK(jobs.back().steps[0].rockchip().forceByAddress);
+            CHECK(jobs.back().steps[0].rockchip().lba.begin == 0x4000);
+        }
+        // Reading partition table from device populates rows and preserves matched paths.
+        controller.imageEntries()->setName(customRow, "boot");
+        jobs.clear();
+        controller.readDevicePartitions();
+        CHECK(jobs.size() == 1 && jobs.back().steps.size() == 1 && jobs.back().steps[0].operation() == core::Operation::PartitionList);
+        core::OperationResult partResult;
+        partResult.operation = core::Operation::PartitionList;
+        partResult.status = core::OperationStatus::Succeeded;
+        partResult.partitions.push_back(core::PartitionInfo{"uboot", 0x2000, 0x1000});
+        partResult.partitions.push_back(core::PartitionInfo{"boot", 0x3000, 0x2000});
+        controller.applyResult(partResult);
+        CHECK(!controller.imageHintError() && controller.imageEntries()->rowCount() == 2);
+        if (controller.imageEntries()->rowCount() == 2) {
+            CHECK(controller.imageEntries()->rows()[0].name == "uboot" && !controller.imageEntries()->rows()[0].checked);
+            CHECK(controller.imageEntries()->rows()[1].name == "boot" && controller.imageEntries()->rows()[1].addr == "0x00003000");
+            CHECK(controller.imageEntries()->rows()[1].path == partition.fileName() && controller.imageEntries()->rows()[1].checked);
+        }
+        controller.imageEntries()->removeRow(0);
+        CHECK(controller.imageEntries()->rowCount() == 1 && controller.imageEntries()->rows()[0].name == "boot");
+        // Standalone parameter.txt path can also be loaded directly.
+        controller.setImageDir(parameter.fileName());
+        CHECK(!controller.imageHintError() && controller.imageEntries()->rowCount() == 3);
         core::OperationResult resetFailure;
         resetFailure.operation = core::Operation::FirmwareUpgrade;
         resetFailure.status = core::OperationStatus::Failed;

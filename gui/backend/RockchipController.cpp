@@ -3,10 +3,17 @@
 #include <QSettings>
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QCoreApplication>
 namespace gui {
 namespace {
 const char *kLastFirmwareKey="firmware/last";
+QString ImageKey(QString text)
+{
+	text = text.trimmed().toLower();
+	text.replace('-', '_');
+	return text;
+}
 QString AppTr(const char *text) { return QCoreApplication::translate("gui::AppController",text); }
 QString ErrorText(core::ErrorCode code)
 {
@@ -24,7 +31,6 @@ QString ErrorText(core::ErrorCode code)
 }
 RockchipController::RockchipController(QObject *parent) : QObject(parent),m_pImageEntries(new ImageEntryModel(this)),m_pFirmwareEntries(new KeyValueModel(this)),m_pResults(new KeyValueModel(this)) {
     m_strFwVersion=m_strFwLoader=m_strFwChip=m_strFwBuild=m_strFwSign="-";
-    SetImageHint([] { return AppTr("Select the split package directory (with parameter.txt, per-partition .img and Loader .bin)."); },false);
     SetFirmwareHint([] { return AppTr("Select firmware."); },false);
     SetAdvancedHint([] { return AppTr("Ready"); },false);
 }
@@ -55,7 +61,8 @@ void RockchipController::applyInspection(int context,quint64 generation,const co
     } else if(context==4 && generation==m_folderGeneration) {
         if(!result.ok() || !result.firmware.valid) { SetImageHint([this] { return AppTr("parameter.txt not found or failed to parse: %1").arg(m_strImageDir); },true); return; }
         const auto &entries=result.firmware.entries;
-	QDir dir(m_strImageDir);
+	const QFileInfo targetInfo(m_strImageDir);
+	const QDir dir = targetInfo.isFile() ? targetInfo.dir() : QDir(m_strImageDir);
 	QList<ImageRow> rows;
 	for (const auto &e : entries) {
 		ImageRow row;
@@ -63,6 +70,7 @@ void RockchipController::applyInspection(int context,quint64 generation,const co
 		row.addr = (e.lba == 0xFFFFFFFF)
 		           ? QString("-")
 		           : QString("0x%1").arg(e.lba, 8, 16, QChar('0'));
+		row.count = (e.size == 0xFFFFFFFFULL || e.size > UINT32_MAX) ? 0 : static_cast<uint32_t>(e.size);
 		row.name = QString::fromStdString(e.partName);
 		row.path = e.imageLike ? dir.filePath(QString::fromStdString(e.fileName)) : QString();
 		row.selectable = e.imageLike;
@@ -136,6 +144,7 @@ void RockchipController::runOperation(int operation, const QVariantMap &paramete
 	r.rockchip().partition = parameters.value("partition").toString().toStdString();
 	r.rockchip().serial = parameters.value("serial").toString().trimmed().toStdString();
 	r.rockchip().reboot = parameters.value("reboot", true).toBool();
+	r.rockchip().forceByAddress = parameters.value("forceByAddress", false).toBool();
 	r.rockchip().block.force = parameters.value("force", false).toBool();
 	bool valid = true;
 	auto number = [&](const char *key, uint32_t &value) {
@@ -167,8 +176,7 @@ void RockchipController::setImageDir(const QString &strDir)
 	m_pImageEntries->Clear();
 
 	if (m_strImageDir.isEmpty()) {
-		SetImageHint([] { return AppTr("Select the split package directory (with parameter.txt, per-partition .img and Loader .bin)."); }, false);
-		emit imageStateChanged();
+		SetImageHint({}, false);
 		return;
 	}
 
@@ -185,23 +193,82 @@ void RockchipController::clearImage()
 	if (m_locked) return;
     if(m_folderInspection) m_folderInspection->request_stop();
     ++m_folderGeneration;
+	m_strImageDir.clear();
 	m_pImageEntries->Clear();
 	SetImageHint([] { return AppTr("Cleared."); }, false);
 	emit imageStateChanged();
 }
 
-void RockchipController::executeImageDownload(bool reboot)
+void RockchipController::readDevicePartitions()
+{
+	if (m_locked || !m_active) return;
+	if (m_folderInspection) m_folderInspection->request_stop();
+	++m_folderGeneration;
+	m_bReadingPartitions = true;
+	SetImageHint([] { return AppTr("Reading partition table from device…"); }, false);
+	core::TaskJob job;
+	job.steps.push_back(core::OperationRequest(core::Operation::PartitionList));
+	emit executeRequested(job);
+}
+
+void RockchipController::executeImageDownload(bool reboot, bool forceByAddress)
 {
 	if (m_locked) return;
 	core::TaskJob job;
 	for (const auto &row : m_pImageEntries->rows()) {
-		if (!row.selectable || !row.checked || row.path.isEmpty()) continue;
-		core::OperationRequest request;
-		request=core::OperationRequest(row.isLoader ? core::Operation::LoaderUpgrade : core::Operation::DownloadImage);
-		request.file().path = row.path.toStdString(); request.rockchip().partition = row.name.toStdString();
-		// Keep the device available for subsequent partitions; the job owns the final reset.
-		request.rockchip().reboot = false;
-		job.steps.push_back(request);
+		const QString path = row.path.trimmed();
+		if (!row.selectable || !row.checked || path.isEmpty()) continue;
+		const QString name = row.name.trimmed();
+		const QString addrText = row.addr.trimmed();
+		const bool isLoader = row.isLoader || name.compare(QStringLiteral("Loader"), Qt::CaseInsensitive) == 0;
+		if (isLoader) {
+			core::OperationRequest request(core::Operation::LoaderUpgrade);
+			request.file().path = path.toStdString();
+			request.rockchip().reboot = false;
+			job.steps.push_back(request);
+			continue;
+		}
+		const bool isParameterRow = name.compare(QStringLiteral("parameter"), Qt::CaseInsensitive) == 0 &&
+			(!forceByAddress || addrText.isEmpty() || addrText == QStringLiteral("-") ||
+			 addrText.compare(QStringLiteral("0xffffffff"), Qt::CaseInsensitive) == 0 ||
+			 path.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive));
+		if (isParameterRow) {
+			core::OperationRequest request(core::Operation::DownloadImage);
+			request.file().path = path.toStdString();
+			request.rockchip().partition = "parameter";
+			request.rockchip().reboot = false;
+			job.steps.push_back(request);
+			continue;
+		}
+		if (forceByAddress) {
+			bool ok = false;
+			const qulonglong parsed = addrText.toULongLong(&ok, addrText.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive) ? 16 : 10);
+			if (!ok || addrText.startsWith('-') || addrText == QStringLiteral("-") || parsed >= UINT32_MAX) {
+				SetImageHint([] { return AppTr("Enter a valid sector address (e.g. 0x2000) for each checked row."); }, true);
+				emit errorRequested(m_imageHint.value(), true);
+				return;
+			}
+			core::OperationRequest request(core::Operation::DownloadImage);
+			request.file().path = path.toStdString();
+			request.rockchip().partition = name.toStdString();
+			request.rockchip().forceByAddress = true;
+			request.rockchip().lba.begin = static_cast<uint32_t>(parsed);
+			request.rockchip().lba.count = row.count;
+			request.rockchip().reboot = false;
+			job.steps.push_back(request);
+		} else {
+			if (name.isEmpty()) {
+				SetImageHint([] { return AppTr("Enter a partition name for each checked row, or enable \"Force write by address\"."); }, true);
+				emit errorRequested(m_imageHint.value(), true);
+				return;
+			}
+			core::OperationRequest request(core::Operation::DownloadImage);
+			request.file().path = path.toStdString();
+			request.rockchip().partition = name.toStdString();
+			// Keep the device available for subsequent partitions; the job owns the final reset.
+			request.rockchip().reboot = false;
+			job.steps.push_back(request);
+		}
 	}
 	if (job.steps.empty()) { SetImageHint([] { return AppTr("Check entries and specify image files first."); }, true); return; }
 	job.rebootAfter = reboot;
@@ -347,6 +414,69 @@ void RockchipController::applyResult(const core::OperationResult &result)
 		}
 	}
 
+	if (id == core::Operation::PartitionList && m_bReadingPartitions) {
+		m_bReadingPartitions = false;
+		if (result.status == core::OperationStatus::Cancelled) {
+			SetImageHint([] { return AppTr("Cancelled."); }, false);
+			return;
+		}
+		if (!bOk || result.partitions.empty()) {
+			const auto error = result.error;
+			SetImageHint([bOk, error] {
+				return !bOk ? AppTr("Failed to read partition table: %1").arg(ErrorText(error))
+				            : AppTr("No partition table found on device.");
+			}, true);
+			return;
+		}
+		QList<ImageRow> rows;
+		QHash<QString, QString> existingPaths;
+		QHash<QString, bool> existingChecked;
+		for (const auto &existing : m_pImageEntries->rows()) {
+			const QString path = existing.path.trimmed();
+			if (path.isEmpty()) continue;
+			if (existing.isLoader) {
+				if (rows.isEmpty()) rows.append(existing);
+				continue;
+			}
+			const QString key = ImageKey(existing.name);
+			if (!key.isEmpty() && !existingPaths.contains(key)) {
+				existingPaths.insert(key, path);
+				existingChecked.insert(key, existing.checked);
+			}
+		}
+		QHash<QString, QString> dirImages;
+		if (!m_strImageDir.isEmpty()) {
+			const QFileInfo targetInfo(m_strImageDir);
+			const QDir dir = targetInfo.isFile() ? targetInfo.dir() : QDir(m_strImageDir);
+			if (dir.exists()) {
+				const auto files = dir.entryInfoList(QStringList{QStringLiteral("*.img")}, QDir::Files, QDir::Name);
+				for (const auto &info : files)
+					dirImages.insert(ImageKey(info.completeBaseName()), info.filePath());
+			}
+		}
+		for (const auto &part : result.partitions) {
+			ImageRow row;
+			row.storage = QStringLiteral("-");
+			row.addr = (part.begin == 0xFFFFFFFFULL)
+			           ? QStringLiteral("-")
+			           : QStringLiteral("0x%1").arg(part.begin, 8, 16, QChar('0'));
+			row.count = (part.count == 0xFFFFFFFFULL || part.count > UINT32_MAX) ? 0 : static_cast<uint32_t>(part.count);
+			row.name = QString::fromStdString(part.name);
+			const QString key = ImageKey(row.name);
+			row.path = existingPaths.value(key, dirImages.value(key));
+			row.selectable = !row.path.isEmpty();
+			row.checked = existingChecked.contains(key) ? existingChecked.value(key) : row.selectable;
+			row.isLoader = false;
+			rows.append(row);
+		}
+		m_pImageEntries->SetRows(rows);
+		const int partCount = result.partitions.size();
+		SetImageHint([partCount] {
+			return AppTr("Read %1 partitions from device; select image files for the partitions to flash.").arg(partCount);
+		}, false);
+		return;
+	}
+
 	if (id == core::Operation::DownloadImage || id == core::Operation::LoaderUpgrade) {
 		if (!bOk && !m_bCancelRequested) {
 			QString strReason = ErrorText(result.error);
@@ -457,7 +587,12 @@ void RockchipController::applyFinished(const core::TaskSummary &summary,const co
     const auto runningOperation=job.steps.empty()?core::Operation::Count:job.steps.front().operation();
     TranslatableText::Factory statusText=[cancelled,ok] { return cancelled?AppTr("Cancelled"):ok?AppTr("Operation complete"):AppTr("Operation failed; see the log"); };
     TranslatableText::Factory batchText=[summary,cancelled] { return AppTr("Batch finished: %1 succeeded, %2 failed").arg(summary.succeeded).arg(summary.failed)+(cancelled?AppTr(", remaining operations cancelled"):QString()); };
-	if (m_bQueueActive) {
+	if (m_bReadingPartitions) {
+		m_bReadingPartitions = false;
+		SetImageHint([cancelled, ok] {
+			return cancelled ? AppTr("Cancelled.") : ok ? AppTr("Operation complete") : AppTr("Failed to read partition table; see the log.");
+		}, !ok && !cancelled);
+	} else if (m_bQueueActive) {
 		m_bQueueActive = false;
 		SetImageHint([reboot=job.rebootAfter, cancelled, ok] {
 			return cancelled ? AppTr("Cancelled.") : ok ?

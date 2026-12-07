@@ -123,6 +123,46 @@ int main(int argc, char **argv) {
         result.error = core::ErrorCode::None; controller.rockchip()->applyResult(result);
         CHECK(controller.rockchip()->advancedHint() == "Reset device succeeded");
         CHECK(controller.rockchip()->imageHint() == "Reboot command sent.");
+
+        // Exercise Rockchip Raw Image Flash page (custom partition + force by address + read partitions).
+        window->setProperty("currentPage", 0);
+        QCoreApplication::processEvents();
+        auto *dirField = window->findChild<QQuickItem *>("rkImageDir");
+        auto *browseDirBtn = window->findChild<QQuickItem *>("rkBrowseDir");
+        auto *loadParamBtn = window->findChild<QQuickItem *>("rkLoadParameter");
+        auto *addBtn = window->findChild<QQuickItem *>("rkAddPartition");
+        auto *readBtn = window->findChild<QQuickItem *>("rkReadPartitions");
+        auto *forceBox = window->findChild<QQuickItem *>("rkForceByAddress");
+        auto *execBtn = window->findChild<QQuickItem *>("rkImageExecute");
+        CHECK(dirField && browseDirBtn && loadParamBtn && addBtn && readBtn && forceBox && execBtn);
+        if (dirField && browseDirBtn && loadParamBtn && addBtn && readBtn && forceBox && execBtn) {
+            CHECK(dirField->parentItem() == browseDirBtn->parentItem());
+            CHECK(dirField->parentItem() == loadParamBtn->parentItem());
+            CHECK(dirField->parentItem() != addBtn->parentItem());
+            CHECK(forceBox->isEnabled() && readBtn->isEnabled() && !execBtn->isEnabled());
+            CHECK(QMetaObject::invokeMethod(addBtn, "clicked"));
+            QCoreApplication::processEvents();
+            CHECK(controller.rockchip()->imageEntries()->rowCount() == 1);
+            controller.rockchip()->imageEntries()->setName(0, "boot");
+            controller.rockchip()->imageEntries()->setAddr(0, "0x8000");
+            controller.rockchip()->imageEntries()->editPath(0, temporary.filePath("boot.img"));
+            QCoreApplication::processEvents();
+            CHECK(execBtn->isEnabled());
+            const int prevSubmissions = submissions;
+            forceBox->setProperty("checked", true);
+            CHECK(QMetaObject::invokeMethod(execBtn, "clicked"));
+            CHECK(submissions == prevSubmissions + 1);
+            CHECK(captured.steps.size() == 1 && captured.steps[0].rockchip().forceByAddress);
+            CHECK(captured.steps[0].rockchip().lba.begin == 0x8000);
+            finish(core::OperationStatus::Succeeded);
+            controller.language()->setMode("zh");
+            QCoreApplication::processEvents();
+            CHECK(browseDirBtn->property("text").toString() == QStringLiteral("选择目录…"));
+            CHECK(loadParamBtn->property("text").toString() == QStringLiteral("选择 parameter.txt…"));
+            CHECK(addBtn->property("text").toString() == QStringLiteral("添加分区"));
+            controller.language()->setMode("en");
+            QCoreApplication::processEvents();
+        }
     }
     libusb_exit(nullptr);
     return failures ? 1 : 0;

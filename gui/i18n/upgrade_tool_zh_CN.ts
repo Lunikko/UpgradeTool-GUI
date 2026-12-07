@@ -1143,92 +1143,94 @@
 <context>
     <name>DownloadImagePage</name>
     <message>
-        <location filename="../qml/pages/DownloadImagePage.qml" line="+18"/>
-        <source>Split package directory</source>
-        <translation>分体包目录</translation>
+        <source>Raw Image Flash</source>
+        <translation>原始镜像烧录</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <source>Select the split package directory (with parameter.txt, per-partition .img and Loader.bin)</source>
-        <translation>请选择分体包目录（内含 parameter.txt、各分区 .img 与 Loader.bin）</translation>
+        <source>Optional: split package directory or parameter.txt</source>
+        <translation>可选：分体包目录或 parameter.txt</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <source>Browse...</source>
-        <translation>浏览...</translation>
+        <source>Select Directory…</source>
+        <translation>选择目录…</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>No split package directory selected</source>
-        <translation>尚未选择分体包目录</translation>
+        <source>Select parameter.txt…</source>
+        <translation>选择 parameter.txt…</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Click &quot;Browse&quot; above to choose a directory</source>
-        <translation>请点击上方的“浏览”选择目录</translation>
+        <source>Add Partition</source>
+        <translation>添加分区</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <source>Read Device Partitions</source>
+        <translation>读取设备分区</translation>
+    </message>
+    <message>
+        <source>No partition entries</source>
+        <translation>暂无分区条目</translation>
+    </message>
+    <message>
+        <source>Click &quot;Add Partition&quot; to flash a custom partition, &quot;Read Device Partitions&quot; to load from the device, or select a split package directory or parameter.txt above</source>
+        <translation>可点击「添加分区」自定义单分区烧录、「读取设备分区」从设备拉取分区表，或在上方选择分体包目录或 parameter.txt</translation>
+    </message>
+    <message>
         <source>Reboot device when done</source>
         <translation>完成后重启设备</translation>
     </message>
     <message>
-        <location line="+6"/>
         <source>Force write by address</source>
         <translation>强制按地址写</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>The current engine does not support this option</source>
-        <translation>当前引擎不支持该选项</translation>
+        <source>Ignore partition names and write directly to the sector addresses in the table</source>
+        <translation>忽略分区名，直接按表格中的扇区地址写入</translation>
     </message>
     <message>
-        <location line="+6"/>
         <source>Execute</source>
         <translation>执行</translation>
     </message>
     <message>
-        <location line="+6"/>
         <source>No device detected. Connect or switch to Loader/Maskrom mode</source>
         <translation>未检测到设备，请连接或切换到 Loader/Maskrom 模式</translation>
     </message>
     <message>
-        <location line="+1"/>
         <source>Select at least one partition</source>
         <translation>请至少勾选一个分区</translation>
     </message>
     <message>
-        <location line="+5"/>
         <source>Switch</source>
         <translation>切换</translation>
     </message>
     <message>
-        <location line="+7"/>
         <source>No ADB device detected</source>
         <translation>未检测到 ADB 设备</translation>
     </message>
     <message>
-        <location line="+4"/>
         <source>Clear</source>
         <translation>清空</translation>
     </message>
     <message>
-        <location line="+12"/>
         <source>Select Split Package Directory</source>
         <translation>选择分体包目录</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <source>Select Parameter File</source>
+        <translation>选择参数文件</translation>
+    </message>
+    <message>
+        <source>Parameter files (parameter* *.txt)</source>
+        <translation>参数文件 (parameter* *.txt)</translation>
+    </message>
+    <message>
         <source>Select Image File</source>
         <translation>选择镜像文件</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Image files (*.img *.bin)</source>
-        <translation>镜像文件 (*.img *.bin)</translation>
+        <source>Image files (*.img *.bin *.txt)</source>
+        <translation>镜像文件 (*.img *.bin *.txt)</translation>
     </message>
     <message>
-        <location line="+0"/>
         <source>All files (*)</source>
         <translation>所有文件 (*)</translation>
     </message>
@@ -1574,34 +1576,40 @@
 <context>
     <name>ImageTable</name>
     <message>
-        <location filename="../qml/components/ImageTable.qml" line="+57"/>
         <source>#</source>
         <translation>#</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Select</source>
-        <translation>选择</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Storage</source>
-        <translation>存储</translation>
-    </message>
-    <message>
-        <location line="+1"/>
         <source>Address</source>
         <translation>地址</translation>
     </message>
     <message>
-        <location line="+1"/>
         <source>Name</source>
         <translation>名称</translation>
     </message>
     <message>
-        <location line="+1"/>
         <source>Path</source>
         <translation>路径</translation>
+    </message>
+    <message>
+        <source>Action</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Partition name</source>
+        <translation>分区名</translation>
+    </message>
+    <message>
+        <source>Select or enter image file…</source>
+        <translation>选择或输入镜像文件…</translation>
+    </message>
+    <message>
+        <source>Select image file</source>
+        <translation>选择镜像文件</translation>
+    </message>
+    <message>
+        <source>Remove row</source>
+        <translation>删除此行</translation>
     </message>
 </context>
 <context>
@@ -3524,6 +3532,34 @@
         <location filename="../MessageCatalog.cpp" line="+59"/>
         <source>Select the split package directory (with parameter.txt, per-partition .img and Loader .bin).</source>
         <translation>请选择分体包目录（内含 parameter.txt、各分区 .img 与 Loader .bin）。</translation>
+    </message>
+    <message>
+        <source>Reading partition table from device…</source>
+        <translation>正在读取设备分区表…</translation>
+    </message>
+    <message>
+        <source>Read %1 partitions from device; select image files for the partitions to flash.</source>
+        <translation>已从设备读取 %1 个分区；请为需要烧录的分区选择镜像文件。</translation>
+    </message>
+    <message>
+        <source>Failed to read partition table: %1</source>
+        <translation>读取分区表失败：%1</translation>
+    </message>
+    <message>
+        <source>Failed to read partition table; see the log.</source>
+        <translation>读取分区表失败，详见日志。</translation>
+    </message>
+    <message>
+        <source>No partition table found on device.</source>
+        <translation>未在设备上找到分区表。</translation>
+    </message>
+    <message>
+        <source>Enter a partition name for each checked row, or enable &quot;Force write by address&quot;.</source>
+        <translation>请为已勾选行填写分区名，或勾选「强制按地址写」。</translation>
+    </message>
+    <message>
+        <source>Enter a valid sector address (e.g. 0x2000) for each checked row.</source>
+        <translation>请为已勾选行填写有效的扇区地址（例如 0x2000）。</translation>
     </message>
     <message>
         <location line="-1"/>

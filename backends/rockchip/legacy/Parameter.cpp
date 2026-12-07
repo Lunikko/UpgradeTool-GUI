@@ -347,7 +347,11 @@ bool get_lba_from_param(u8 *param, char *pszName, u32 *part_offset, u32 *part_si
 	if (!bRet)
 		return false;
 	for (i = 0; i < vecItem.size(); i++) {
-		if (strcasecmp(pszName, vecItem[i].szItemName) == 0) {
+		string itemName = vecItem[i].szItemName;
+		string::size_type colon = itemName.find(':');
+		if (colon != string::npos)
+			itemName.erase(colon);
+		if (strcasecmp(pszName, itemName.c_str()) == 0) {
 			bFound = true;
 			break;
 		}

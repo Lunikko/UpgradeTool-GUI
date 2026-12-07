@@ -9,21 +9,27 @@ Rectangle {
     property var model: null
     property bool allChecked: false
     property bool allEnabled: false
+    property bool editable: true
     property string emptyTitle: ""
     property string emptySubtitle: ""
     property url emptyIcon: Icons.folderGray
 
     signal rowChecked(int row, bool checked)
     signal allToggled(bool checked)
+    signal addrEdited(int row, string addr)
+    signal nameEdited(int row, string name)
+    signal pathEdited(int row, string path)
+    signal pathCommitted(int row, string path)
+    signal browseClicked(int row)
+    signal removeClicked(int row)
     signal pathDoubleClicked(int row)
 
-    readonly property int cSel: 52
-    readonly property int cNo: 46
-    readonly property int cCheck: 78
-    readonly property int cStorage: 104
-    readonly property int cAddr: 152
-    readonly property int cName: 200
-    readonly property int fixedWidth: cSel + cNo + cCheck + cStorage + cAddr + cName
+    readonly property int cSel: 48
+    readonly property int cNo: 44
+    readonly property int cAddr: 140
+    readonly property int cName: 168
+    readonly property int cAct: 76
+    readonly property int fixedWidth: cSel + cNo + cAddr + cName + cAct
 
     color: Theme.card
     radius: Theme.controlRadius
@@ -37,7 +43,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 46
+            implicitHeight: 44
             color: Theme.tableHeader
 
             Row {
@@ -49,17 +55,16 @@ Rectangle {
                     CheckSquare {
                         anchors.centerIn: parent
                         checked: root.allChecked
-                        enabled: root.allEnabled
+                        enabled: root.allEnabled && root.editable
                         onToggled: root.allToggled(checked)
                     }
                 }
 
-                Text { width: root.cNo; height: parent.height; leftPadding: 12; text: qsTr("#"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
-                Text { width: root.cCheck; height: parent.height; leftPadding: 12; text: qsTr("Select"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
-                Text { width: root.cStorage; height: parent.height; leftPadding: 12; text: qsTr("Storage"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
-                Text { width: root.cAddr; height: parent.height; leftPadding: 12; text: qsTr("Address"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
-                Text { width: root.cName; height: parent.height; leftPadding: 12; text: qsTr("Name"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
-                Text { width: parent.width - root.fixedWidth; height: parent.height; leftPadding: 12; text: qsTr("Path"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
+                Text { width: root.cNo; height: parent.height; leftPadding: 8; text: qsTr("#"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
+                Text { width: root.cAddr; height: parent.height; leftPadding: 10; text: qsTr("Address"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
+                Text { width: root.cName; height: parent.height; leftPadding: 10; text: qsTr("Name"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
+                Text { width: Math.max(80, parent.width - root.fixedWidth); height: parent.height; leftPadding: 10; text: qsTr("Path"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
+                Text { width: root.cAct; height: parent.height; horizontalAlignment: Text.AlignHCenter; text: qsTr("Action"); color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; font.bold: true; verticalAlignment: Text.AlignVCenter }
             }
 
             Rectangle {
@@ -83,73 +88,223 @@ Rectangle {
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            delegate: Rectangle {
-                id: rowItem
-                width: list.width
-                height: 42
-                color: rowMouse.containsMouse ? Theme.hover
-                                              : (index % 2 === 0 ? Theme.card : Theme.rowAlt)
+                delegate: Rectangle {
+                    id: rowItem
+                    objectName: "rkImageRow_" + index
+                    width: list.width
+                    height: 44
+                    color: rowHover.hovered ? Theme.hover
+                                            : (index % 2 === 0 ? Theme.card : Theme.rowAlt)
 
-                Row {
-                    anchors.fill: parent
+                    HoverHandler { id: rowHover }
 
-                    Item {
-                        width: root.cSel
-                        height: parent.height
-                    }
+                    Row {
+                        anchors.fill: parent
 
-                    Text { width: root.cNo; height: parent.height; leftPadding: 12; text: model.no; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; verticalAlignment: Text.AlignVCenter }
+                        Item {
+                            width: root.cSel
+                            height: parent.height
+                            CheckSquare {
+                                objectName: "rkRowCheck_" + index
+                                anchors.centerIn: parent
+                                checked: model.checked
+                                enabled: model.selectable && root.editable
+                                onToggled: root.rowChecked(index, checked)
+                            }
+                        }
 
-                    Item {
-                        width: root.cCheck
-                        height: parent.height
-                        CheckSquare {
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: 12
-                            checked: model.checked
-                            enabled: model.selectable
-                            onToggled: root.rowChecked(index, checked)
+                        Text {
+                            width: root.cNo
+                            height: parent.height
+                            leftPadding: 8
+                            text: model.no
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                            verticalAlignment: Text.AlignVCenter
+                        }
+
+                        Item {
+                            width: root.cAddr
+                            height: parent.height
+
+                            TextField {
+                                id: addrField
+                                objectName: "rkRowAddr_" + index
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                leftPadding: 8
+                                rightPadding: 8
+                                verticalAlignment: TextInput.AlignVCenter
+                                enabled: root.editable
+                                text: model.addr
+                                placeholderText: "0x..."
+                                placeholderTextColor: Theme.textDisabled
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontNormal
+                                selectByMouse: true
+                                selectionColor: Theme.primary
+                                selectedTextColor: Theme.textOnPrimary
+                                onTextEdited: if (preeditText === "") root.addrEdited(index, text)
+                                onEditingFinished: root.addrEdited(index, text.trim())
+                                onAccepted: focus = false
+                                background: Rectangle {
+                                    radius: Theme.controlRadius - 2
+                                    color: addrField.activeFocus ? Theme.card : "transparent"
+                                    border.width: (addrField.activeFocus || addrField.hovered) ? 1 : 0
+                                    border.color: addrField.activeFocus ? Theme.primary : Theme.borderStrong
+                                }
+                            }
+                        }
+
+                        Item {
+                            width: root.cName
+                            height: parent.height
+
+                            TextField {
+                                id: nameField
+                                objectName: "rkRowName_" + index
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                leftPadding: 8
+                                rightPadding: 8
+                                verticalAlignment: TextInput.AlignVCenter
+                                enabled: root.editable
+                                text: model.name
+                                placeholderText: qsTr("Partition name")
+                                placeholderTextColor: Theme.textDisabled
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontNormal
+                                selectByMouse: true
+                                selectionColor: Theme.primary
+                                selectedTextColor: Theme.textOnPrimary
+                                onTextEdited: if (preeditText === "") root.nameEdited(index, text)
+                                onEditingFinished: root.nameEdited(index, text.trim())
+                                onAccepted: focus = false
+                                background: Rectangle {
+                                    radius: Theme.controlRadius - 2
+                                    color: nameField.activeFocus ? Theme.card : "transparent"
+                                    border.width: (nameField.activeFocus || nameField.hovered) ? 1 : 0
+                                    border.color: nameField.activeFocus ? Theme.primary : Theme.borderStrong
+                                }
+                            }
+                        }
+
+                        Item {
+                            width: Math.max(80, list.width - root.fixedWidth)
+                            height: parent.height
+
+                            TextField {
+                                id: pathField
+                                objectName: "rkRowPath_" + index
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                leftPadding: 8
+                                rightPadding: 8
+                                verticalAlignment: TextInput.AlignVCenter
+                                enabled: root.editable
+                                text: model.path
+                                placeholderText: qsTr("Select or enter image file…")
+                                placeholderTextColor: Theme.textDisabled
+                                color: Theme.textSecondary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontNormal
+                                selectByMouse: true
+                                selectionColor: Theme.primary
+                                selectedTextColor: Theme.textOnPrimary
+                                onTextEdited: if (preeditText === "") root.pathEdited(index, text)
+                                onEditingFinished: root.pathCommitted(index, text)
+                                onAccepted: focus = false
+                                background: Rectangle {
+                                    radius: Theme.controlRadius - 2
+                                    color: pathField.activeFocus ? Theme.card : "transparent"
+                                    border.width: (pathField.activeFocus || pathField.hovered) ? 1 : 0
+                                    border.color: pathField.activeFocus ? Theme.primary : Theme.borderStrong
+                                }
+
+                                TapHandler {
+                                    onDoubleTapped: if (root.editable) { root.browseClicked(index); root.pathDoubleClicked(index); }
+                                }
+                            }
+                        }
+
+                        Row {
+                            width: root.cAct
+                            height: parent.height
+                            spacing: 4
+                            leftPadding: 6
+
+                            Button {
+                                id: browseBtn
+                                objectName: "rkRowBrowse_" + index
+                                width: 30
+                                height: 30
+                                anchors.verticalCenter: parent.verticalCenter
+                                focusPolicy: Qt.NoFocus
+                                enabled: root.editable
+                                hoverEnabled: true
+                                onClicked: { root.browseClicked(index); root.pathDoubleClicked(index); }
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Select image file")
+                                contentItem: Item {
+                                    Image {
+                                        anchors.centerIn: parent
+                                        source: Icons.folderGray
+                                        sourceSize.width: 16
+                                        sourceSize.height: 16
+                                        opacity: browseBtn.enabled ? 1.0 : 0.45
+                                    }
+                                }
+                                background: Rectangle {
+                                    radius: Theme.controlRadius - 2
+                                    color: browseBtn.pressed ? Theme.buttonFacePressed
+                                                             : (browseBtn.hovered ? Theme.buttonFaceHover : "transparent")
+                                    border.width: browseBtn.hovered ? 1 : 0
+                                    border.color: Theme.border
+                                }
+                            }
+
+                            Button {
+                                id: removeBtn
+                                objectName: "rkRowRemove_" + index
+                                width: 30
+                                height: 30
+                                anchors.verticalCenter: parent.verticalCenter
+                                focusPolicy: Qt.NoFocus
+                                enabled: root.editable
+                                hoverEnabled: true
+                                onClicked: root.removeClicked(index)
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Remove row")
+                                contentItem: Item {
+                                    Image {
+                                        anchors.centerIn: parent
+                                        source: Icons.trashGray
+                                        sourceSize.width: 16
+                                        sourceSize.height: 16
+                                        opacity: removeBtn.enabled ? 1.0 : 0.45
+                                    }
+                                }
+                                background: Rectangle {
+                                    radius: Theme.controlRadius - 2
+                                    color: removeBtn.pressed ? Theme.buttonFacePressed
+                                                             : (removeBtn.hovered ? Theme.buttonFaceHover : "transparent")
+                                    border.width: removeBtn.hovered ? 1 : 0
+                                    border.color: Theme.border
+                                }
+                            }
                         }
                     }
 
-                    Text { width: root.cStorage; height: parent.height; leftPadding: 12; text: model.storage; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; verticalAlignment: Text.AlignVCenter }
-                    Text { width: root.cAddr; height: parent.height; leftPadding: 12; text: model.addr; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; verticalAlignment: Text.AlignVCenter }
-                    Text { width: root.cName; height: parent.height; leftPadding: 12; text: model.name; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: Theme.fontNormal; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-
-                    Text {
-                        width: list.width - root.fixedWidth
-                        height: parent.height
-                        leftPadding: 12
-                        rightPadding: 12
-                        text: model.path
-                        color: model.path === "" ? Theme.textDisabled : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontNormal
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideMiddle
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onDoubleClicked: root.pathDoubleClicked(index)
-                        }
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: 1
+                        color: Theme.rowDivider
                     }
                 }
-
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: 1
-                    color: Theme.rowDivider
-                }
-
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.NoButton
-                }
-            }
             }
 
             EmptyState {

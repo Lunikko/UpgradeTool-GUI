@@ -135,7 +135,7 @@ The core builds without Qt using `-DUPGRADE_TOOL_GUI=OFF`. Disable individual ba
 Debian / Ubuntu:
 
 ```sh
-sudo apt install cmake git g++ zlib1g-dev qt6-base-dev qt6-serialport-dev qt6-declarative-dev qt6-l10n-tools qt6-tools-dev-tools \
+sudo apt install cmake git g++ zlib1g-dev qt6-base-dev qt6-serialport-dev qt6-declarative-dev qt6-l10n-tools qt6-tools-dev qt6-tools-dev-tools \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
   qml6-module-qtquick-templates qml6-module-qtquick-window \
   qml6-module-qtqml-workerscript qt6-qpa-plugins

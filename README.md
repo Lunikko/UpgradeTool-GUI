@@ -118,7 +118,7 @@ Windows/macOS release packages include ADB; the `.deb` installs the distribution
 
 ## Build
 
-Requires CMake 3.21.1+, Git, GNU C11/C++20 compilers, and Qt6 (Core, Gui, Quick, QuickControls2, SerialPort). libusb, libzip and libxml2 are statically linked through submodules; zlib comes from the system.
+Requires CMake 3.21.1+, Git, C11/C++20 compilers, and Qt6 (Core, Gui, Quick, QuickControls2, SerialPort). libusb, libzip and libxml2 are statically linked through submodules; zlib comes from the system.
 
 Fetch submodules before the first build:
 
@@ -151,7 +151,15 @@ cmake --build build -j
 
 ### macOS (Apple Silicon)
 
-The minimum deployment target is macOS 12; the original Rockchip features are verified on Qt 6.8.3, arm64. Replace `CMAKE_PREFIX_PATH` with your local Qt path:
+Requirements:
+
+- Xcode Command Line Tools (`xcode-select --install`), providing Apple Clang (C11/C++20), Git, and packaging tools.
+- CMake 3.21.1+ and Ninja (`brew install cmake ninja`, or the versions bundled with Qt).
+- A Qt 6 macOS arm64 kit with Core, Gui, Quick, QuickControls2, SerialPort, Svg, and LinguistTools; testing also needs Test and QuickTest. Qt 6.8.3 is the verified baseline; newer Qt 6 versions and macOS 27.1 are untested. With Homebrew Qt, verify that the `Qt6SerialPort`, `Qt6Svg`, and `Qt6LinguistTools` CMake packages exist.
+- System zlib, IOKit, CoreFoundation, and Security frameworks; other libraries are built from submodules. No USB driver is needed.
+- Apple Silicon arm64 (M1–M5 and later) with `-DCMAKE_OSX_ARCHITECTURES=arm64`.
+
+The minimum deployment target is macOS 12. Replace `CMAKE_PREFIX_PATH` with your local Qt path:
 
 ```sh
 cmake -S . -B build-macos -G Ninja \

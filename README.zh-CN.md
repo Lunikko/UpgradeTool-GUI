@@ -116,7 +116,7 @@ Windows/macOS 发布包内置 ADB；`.deb` 自动安装发行版的 `adb` 依赖
 
 ## 构建
 
-依赖 CMake 3.21.1+、Git、GNU C11/C++20 编译器、Qt6（Core、Gui、Quick、QuickControls2、SerialPort），以及系统 zlib。libusb、libzip 和 libxml2 通过子模块静态链接。
+依赖 CMake 3.21.1+、Git、C11/C++20 编译器、Qt6（Core、Gui、Quick、QuickControls2、SerialPort），以及系统 zlib。libusb、libzip 和 libxml2 通过子模块静态链接。
 
 首次构建前拉取子模块：
 
@@ -133,7 +133,7 @@ git submodule update --init --recursive
 Debian / Ubuntu：
 
 ```sh
-sudo apt install cmake git g++ zlib1g-dev qt6-base-dev qt6-serialport-dev qt6-declarative-dev qt6-l10n-tools qt6-tools-dev-tools \
+sudo apt install cmake git g++ zlib1g-dev qt6-base-dev qt6-serialport-dev qt6-declarative-dev qt6-l10n-tools qt6-tools-dev qt6-tools-dev-tools \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
   qml6-module-qtquick-templates qml6-module-qtquick-window \
   qml6-module-qtqml-workerscript qt6-qpa-plugins
@@ -149,7 +149,15 @@ cmake --build build -j
 
 ### macOS（Apple Silicon）
 
-最低部署目标为 macOS 12，原瑞芯微功能已在 Qt 6.8.3、arm64 环境验证。将 `CMAKE_PREFIX_PATH` 替换为本机 Qt 路径：
+依赖：
+
+- Xcode Command Line Tools（`xcode-select --install`），提供 Apple Clang（C11/C++20）、Git 及打包工具。
+- CMake 3.21.1+ 与 Ninja（`brew install cmake ninja`，或使用 Qt 安装器附带的版本）。
+- Qt 6 macOS arm64 套件，需包含 Core、Gui、Quick、QuickControls2、SerialPort、Svg、LinguistTools；运行测试还需 Test、QuickTest。已验证基线为 Qt 6.8.3；更新的 Qt 6 版本及 macOS 27.1 尚未验证。使用 Homebrew 的 Qt 时，需确认存在 `Qt6SerialPort`、`Qt6Svg`、`Qt6LinguistTools` 的 CMake 配置。
+- 系统自带 zlib、IOKit、CoreFoundation 和 Security 框架；其余库由子模块构建。无需 USB 驱动。
+- 支持 M1–M5 及后续 Apple Silicon（arm64），使用 `-DCMAKE_OSX_ARCHITECTURES=arm64`。
+
+最低部署目标为 macOS 12。将 `CMAKE_PREFIX_PATH` 替换为本机 Qt 路径：
 
 ```sh
 cmake -S . -B build-macos -G Ninja \
